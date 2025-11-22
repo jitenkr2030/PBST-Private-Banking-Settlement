@@ -1,0 +1,299 @@
+name: Hyperledger Fabric CI/CD Pipeline
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+  workflow_dispatch:
+
+env:
+  FABRIC_VERSION: 2.5.0
+  DOCKER_COMPOSE_VERSION: 1.29.2
+
+jobs:
+  lint-and-validate:
+    name: Lint and Validate Configuration
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v3
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: '18'
+
+      - name: Install Dependencies
+        run: |
+          cd fabric-network
+          npm install --save-dev eslint shellcheck yamllint
+
+      - name: Lint Shell Scripts
+        run: |
+          find fabric-network/scripts -name "*.sh" -type f -exec shellcheck {} +
+          shellcheck fabric-network/network.sh
+
+      - name: Lint YAML Files
+        run: |
+          yamllint fabric-network/configtx.yaml
+          yamllint fabric-network/crypto-config.yaml
+          yamllint fabric-network/docker-compose-fabric.yaml
+
+      - name: Validate Docker Compose
+        run: |
+          cd fabric-network
+          docker-compose -f docker-compose-fabric.yaml config
+
+      - name: Lint JavaScript/Node.js Code
+        run: |
+          cd fabric-network
+          npx eslint fabric-gateway-real.js
+
+  security-scan:
+    name: Security Vulnerability Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v3
+
+      - name: Run Trivy Security Scanner
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: 'fs'
+          scan-ref: 'fabric-network'
+          format: 'sarif'
+          output: 'trivy-results.sarif'
+
+      - name: Upload Trivy Results
+        uses: github/codeql-action/upload-sarif@v2
+        with:
+          sarif_file: 'trivy-results.sarif'
+
+      - name: NPM Audit
+        run: |
+          cd fabric-network
+          npm audit --audit-level=moderate
+
+  build-chaincode:
+    name: Build and Package Chaincode
+    runs-on: ubuntu-latest
+    needs: [lint-and-validate]
+    strategy:
+      matrix:
+        chaincode: [token, settlement, reconciliation, audit]
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v3
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: '18'
+
+      - name: Install Chaincode Dependencies
+        run: |
+          cd fabric-network/chaincode/${{ matrix.chaincode }}
+          npm install
+
+      - name: Run Chaincode Unit Tests
+        run: |
+          cd fabric-network/chaincode/${{ matrix.chaincode }}
+          npm test
+
+      - name: Package Chaincode
+        run: |
+          cd fabric-network
+          peer lifecycle chaincode package ${{ matrix.chaincode }}.tar.gz \
+            --path ./chaincode/${{ matrix.chaincode }} \
+            --lang node \
+            --label ${{ matrix.chaincode }}_1.0
+
+      - name: Upload Chaincode Package
+        uses: actions/upload-artifact@v3
+        with:
+          name: ${{ matrix.chaincode }}-package
+          path: fabric-network/${{ matrix.chaincode }}.tar.gz
+          retention-days: 7
+
+  deploy-test-network:
+    name: Deploy and Test Fabric Network
+    runs-on: ubuntu-latest
+    needs: [build-chaincode, security-scan]
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v2
+
+      - name: Install Fabric Binaries
+        run: |
+          curl -sSL https://raw.githubusercontent.com/hyperledger/fabric/main/scripts/install-fabric.sh | bash -s -- binary
+          echo "$PWD/fabric-samples/bin" >> $GITHUB_PATH
+
+      - name: Download Chaincode Packages
+        uses: actions/download-artifact@v3
+        with:
+          path: fabric-network/packages
+
+      - name: Bootstrap Fabric Network
+        run: |
+          cd fabric-network
+          chmod +x network.sh
+          ./network.sh up
+
+      - name: Create Channels
+        run: |
+          cd fabric-network/scripts
+          chmod +x channel-setup.sh
+          ./channel-setup.sh
+
+      - name: Deploy Chaincodes
+        run: |
+          cd fabric-network/scripts
+          chmod +x chaincode-deploy.sh
+          ./chaincode-deploy.sh
+
+      - name: Run Integration Tests
+        run: |
+          cd fabric-network/tests
+          chmod +x chaincode-tests.sh
+          ./chaincode-tests.sh
+
+      - name: Check Network Health
+        run: |
+          cd fabric-network/scripts
+          chmod +x network-manage.sh
+          ./network-manage.sh health
+
+      - name: Collect Container Logs
+        if: failure()
+        run: |
+          cd fabric-network
+          docker-compose -f docker-compose-fabric.yaml logs > fabric-logs.txt
+
+      - name: Upload Logs on Failure
+        if: failure()
+        uses: actions/upload-artifact@v3
+        with:
+          name: fabric-network-logs
+          path: fabric-network/fabric-logs.txt
+
+      - name: Teardown Network
+        if: always()
+        run: |
+          cd fabric-network
+          ./network.sh down
+
+  deploy-production:
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+    needs: [deploy-test-network]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    environment:
+      name: production
+      url: https://fabric-network.example.com
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v3
+
+      - name: Setup SSH
+        uses: webfactory/ssh-agent@v0.7.0
+        with:
+          ssh-private-key: ${{ secrets.PRODUCTION_SSH_KEY }}
+
+      - name: Download Chaincode Packages
+        uses: actions/download-artifact@v3
+        with:
+          path: fabric-network/packages
+
+      - name: Deploy to Production Server
+        run: |
+          ssh ${{ secrets.PRODUCTION_USER }}@${{ secrets.PRODUCTION_HOST }} << 'EOF'
+            cd /opt/fabric-network
+            git pull origin main
+            ./network.sh stop
+            ./scripts/backup-restore.sh backup
+          EOF
+
+      - name: Upload Chaincode Packages
+        run: |
+          scp -r fabric-network/packages/* \
+            ${{ secrets.PRODUCTION_USER }}@${{ secrets.PRODUCTION_HOST }}:/opt/fabric-network/packages/
+
+      - name: Upgrade Chaincodes
+        run: |
+          ssh ${{ secrets.PRODUCTION_USER }}@${{ secrets.PRODUCTION_HOST }} << 'EOF'
+            cd /opt/fabric-network
+            ./scripts/chaincode-deploy.sh upgrade
+          EOF
+
+      - name: Restart Network
+        run: |
+          ssh ${{ secrets.PRODUCTION_USER }}@${{ secrets.PRODUCTION_HOST }} << 'EOF'
+            cd /opt/fabric-network
+            ./scripts/network-manage.sh restart
+          EOF
+
+      - name: Verify Production Health
+        run: |
+          ssh ${{ secrets.PRODUCTION_USER }}@${{ secrets.PRODUCTION_HOST }} << 'EOF'
+            cd /opt/fabric-network
+            ./scripts/network-manage.sh health
+            ./tests/chaincode-tests.sh smoke
+          EOF
+
+      - name: Notify Deployment Success
+        uses: 8398a7/action-slack@v3
+        if: success()
+        with:
+          status: custom
+          custom_payload: |
+            {
+              text: "✅ Fabric Network deployed to production successfully",
+              attachments: [{
+                color: 'good',
+                text: `Deployment completed at ${new Date().toISOString()}`
+              }]
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK }}
+
+      - name: Rollback on Failure
+        if: failure()
+        run: |
+          ssh ${{ secrets.PRODUCTION_USER }}@${{ secrets.PRODUCTION_HOST }} << 'EOF'
+            cd /opt/fabric-network
+            ./network.sh stop
+            ./scripts/backup-restore.sh restore latest
+            ./scripts/network-manage.sh restart
+          EOF
+
+  performance-test:
+    name: Performance and Load Testing
+    runs-on: ubuntu-latest
+    needs: [deploy-test-network]
+    if: github.event_name == 'pull_request'
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v3
+
+      - name: Setup Hyperledger Caliper
+        run: |
+          npm install -g @hyperledger/caliper-cli@0.5.0
+          caliper bind --caliper-bind-sut fabric:2.5
+
+      - name: Run Performance Benchmarks
+        run: |
+          cd fabric-network
+          caliper launch manager \
+            --caliper-workspace ./ \
+            --caliper-benchconfig benchmarks/config.yaml \
+            --caliper-networkconfig connection-profiles/connection-treasury.json
+
+      - name: Upload Performance Report
+        uses: actions/upload-artifact@v3
+        with:
+          name: performance-report
+          path: fabric-network/report.html

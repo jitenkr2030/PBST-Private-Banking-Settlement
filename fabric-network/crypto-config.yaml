@@ -1,0 +1,53 @@
+# Hyperledger Fabric Cryptographic Configuration
+# PBST Private Banking Settlement Token System
+# Defines organizations, their CAs, peers, and users
+
+OrdererOrgs:
+  # Treasury Organization - Manages ordering service
+  - Name: Orderer
+    Domain: orderer.pbst.com
+    EnableNodeOUs: true
+    Specs:
+      - Hostname: orderer0
+      - Hostname: orderer1
+      - Hostname: orderer2
+
+PeerOrgs:
+  # Treasury Organization - Central bank treasury
+  - Name: Treasury
+    Domain: treasury.pbst.com
+    EnableNodeOUs: true
+    Template:
+      Count: 3
+      Start: 0
+      Hostname: peer{{.Index}}
+      SANS:
+        - localhost
+    Users:
+      Count: 5
+    
+  # Branch Organization - Branch network
+  - Name: Branch
+    Domain: branch.pbst.com
+    EnableNodeOUs: true
+    Template:
+      Count: 3
+      Start: 0
+      Hostname: peer{{.Index}}
+      SANS:
+        - localhost
+    Users:
+      Count: 10
+    
+  # Compliance Organization - Regulatory compliance and audit
+  - Name: Compliance
+    Domain: compliance.pbst.com
+    EnableNodeOUs: true
+    Template:
+      Count: 2
+      Start: 0
+      Hostname: peer{{.Index}}
+      SANS:
+        - localhost
+    Users:
+      Count: 3

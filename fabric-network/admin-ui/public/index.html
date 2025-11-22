@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hyperledger Fabric Network Administration</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-content">
+                <h1>
+                    <svg class="logo-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+                        <path d="M2 17l10 5 10-5"/>
+                        <path d="M2 12l10 5 10-5"/>
+                    </svg>
+                    Fabric Network Admin
+                </h1>
+                <div class="header-actions">
+                    <button id="refreshBtn" class="btn btn-secondary">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M23 4v6h-6M1 20v-6h6"/>
+                            <path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/>
+                        </svg>
+                        Refresh
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Navigation -->
+        <nav class="nav">
+            <button class="nav-item active" data-tab="dashboard">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="3" width="7" height="7"/>
+                    <rect x="14" y="3" width="7" height="7"/>
+                    <rect x="14" y="14" width="7" height="7"/>
+                    <rect x="3" y="14" width="7" height="7"/>
+                </svg>
+                Dashboard
+            </button>
+            <button class="nav-item" data-tab="network">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="12" cy="12" r="3"/>
+                    <circle cx="12" cy="2" r="1"/>
+                    <circle cx="12" cy="22" r="1"/>
+                    <circle cx="2" cy="12" r="1"/>
+                    <circle cx="22" cy="12" r="1"/>
+                    <line x1="12" y1="5" x2="12" y2="9"/>
+                    <line x1="12" y1="15" x2="12" y2="19"/>
+                    <line x1="5" y1="12" x2="9" y2="12"/>
+                    <line x1="15" y1="12" x2="19" y2="12"/>
+                </svg>
+                Network
+            </button>
+            <button class="nav-item" data-tab="blockchain">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="3" width="7" height="7"/>
+                    <rect x="14" y="3" width="7" height="7"/>
+                    <rect x="3" y="14" width="7" height="7"/>
+                    <rect x="14" y="14" width="7" height="7"/>
+                    <line x1="10" y1="6.5" x2="14" y2="6.5"/>
+                    <line x1="10" y1="17.5" x2="14" y2="17.5"/>
+                    <line x1="6.5" y1="10" x2="6.5" y2="14"/>
+                    <line x1="17.5" y1="10" x2="17.5" y2="14"/>
+                </svg>
+                Blockchain
+            </button>
+            <button class="nav-item" data-tab="chaincode">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="16 18 22 12 16 6"/>
+                    <polyline points="8 6 2 12 8 18"/>
+                </svg>
+                Chaincode
+            </button>
+            <button class="nav-item" data-tab="backup">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+                    <polyline points="7 10 12 15 17 10"/>
+                    <line x1="12" y1="15" x2="12" y2="3"/>
+                </svg>
+                Backup
+            </button>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Dashboard Tab -->
+            <div id="dashboard" class="tab-content active">
+                <h2>Network Overview</h2>
+                
+                <div class="cards-grid">
+                    <div class="card">
+                        <div class="card-header">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="12" cy="12" r="10"/>
+                                <polyline points="12 6 12 12 16 14"/>
+                            </svg>
+                            <h3>Network Status</h3>
+                        </div>
+                        <div class="card-content">
+                            <div class="status-badge" id="networkStatus">
+                                <span class="badge badge-loading">Checking...</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+                            </svg>
+                            <h3>Health Status</h3>
+                        </div>
+                        <div class="card-content">
+                            <div class="status-badge" id="healthStatus">
+                                <span class="badge badge-loading">Checking...</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="12" cy="12" r="3"/>
+                                <circle cx="12" cy="2" r="1"/>
+                                <circle cx="12" cy="22" r="1"/>
+                                <circle cx="2" cy="12" r="1"/>
+                                <circle cx="22" cy="12" r="1"/>
+                            </svg>
+                            <h3>Active Peers</h3>
+                        </div>
+                        <div class="card-content">
+                            <div class="metric" id="activePeers">-</div>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M12 2L2 7l10 5 10-5-10-5z"/>
+                                <path d="M2 17l10 5 10-5"/>
+                            </svg>
+                            <h3>Active Orderers</h3>
+                        </div>
+                        <div class="card-content">
+                            <div class="metric" id="activeOrderers">-</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="section">
+                    <h3>Quick Actions</h3>
+                    <div class="actions-grid">
+                        <button id="restartNetworkBtn" class="btn btn-primary">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M23 4v6h-6M1 20v-6h6"/>
+                                <path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/>
+                            </svg>
+                            Restart Network
+                        </button>
+                        <button id="createBackupBtn" class="btn btn-secondary">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+                                <polyline points="7 10 12 15 17 10"/>
+                                <line x1="12" y1="15" x2="12" y2="3"/>
+                            </svg>
+                            Create Backup
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Network Tab -->
+            <div id="network" class="tab-content">
+                <h2>Network Components</h2>
+                
+                <div class="section">
+                    <h3>Peers</h3>
+                    <div id="peersList" class="component-list">
+                        <p class="loading">Loading...</p>
+                    </div>
+                </div>
+
+                <div class="section">
+                    <h3>Orderers</h3>
+                    <div id="orderersList" class="component-list">
+                        <p class="loading">Loading...</p>
+                    </div>
+                </div>
+
+                <div class="section">
+                    <h3>Channels</h3>
+                    <div id="channelsList" class="component-list">
+                        <p class="loading">Loading...</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Blockchain Tab -->
+            <div id="blockchain" class="tab-content">
+                <h2>Blockchain Explorer</h2>
+                
+                <div class="section">
+                    <h3>Channel Information</h3>
+                    <div class="form-group">
+                        <label for="channelSelect">Select Channel:</label>
+                        <select id="channelSelect" class="form-control">
+                            <option value="settlement-channel">settlement-channel</option>
+                            <option value="reconciliation-channel">reconciliation-channel</option>
+                            <option value="audit-channel">audit-channel</option>
+                        </select>
+                        <button id="getChannelInfoBtn" class="btn btn-primary">Get Info</button>
+                    </div>
+                    <div id="channelInfo" class="result-box"></div>
+                </div>
+
+                <div class="section">
+                    <h3>Block Explorer</h3>
+                    <div class="form-group">
+                        <label for="blockNumber">Block Number:</label>
+                        <input type="number" id="blockNumber" class="form-control" placeholder="0" min="0">
+                        <button id="getBlockBtn" class="btn btn-primary">Get Block</button>
+                    </div>
+                    <div id="blockInfo" class="result-box"></div>
+                </div>
+            </div>
+
+            <!-- Chaincode Tab -->
+            <div id="chaincode" class="tab-content">
+                <h2>Chaincode Operations</h2>
+                
+                <div class="section">
+                    <h3>Query Chaincode</h3>
+                    <div class="form-group">
+                        <label for="queryChannel">Channel:</label>
+                        <select id="queryChannel" class="form-control">
+                            <option value="settlement-channel">settlement-channel</option>
+                            <option value="reconciliation-channel">reconciliation-channel</option>
+                            <option value="audit-channel">audit-channel</option>
+                        </select>
+
+                        <label for="queryChaincode">Chaincode:</label>
+                        <select id="queryChaincode" class="form-control">
+                            <option value="token">token</option>
+                            <option value="settlement">settlement</option>
+                            <option value="reconciliation">reconciliation</option>
+                            <option value="audit">audit</option>
+                        </select>
+
+                        <label for="queryFunction">Function:</label>
+                        <input type="text" id="queryFunction" class="form-control" placeholder="queryAllTokens">
+
+                        <label for="queryArgs">Arguments (JSON array):</label>
+                        <input type="text" id="queryArgs" class="form-control" placeholder='["arg1", "arg2"]'>
+
+                        <button id="queryChaincodeBtn" class="btn btn-primary">Query</button>
+                    </div>
+                    <div id="queryResult" class="result-box"></div>
+                </div>
+
+                <div class="section">
+                    <h3>Invoke Chaincode</h3>
+                    <div class="form-group">
+                        <label for="invokeChannel">Channel:</label>
+                        <select id="invokeChannel" class="form-control">
+                            <option value="settlement-channel">settlement-channel</option>
+                            <option value="reconciliation-channel">reconciliation-channel</option>
+                            <option value="audit-channel">audit-channel</option>
+                        </select>
+
+                        <label for="invokeChaincode">Chaincode:</label>
+                        <select id="invokeChaincode" class="form-control">
+                            <option value="token">token</option>
+                            <option value="settlement">settlement</option>
+                            <option value="reconciliation">reconciliation</option>
+                            <option value="audit">audit</option>
+                        </select>
+
+                        <label for="invokeFunction">Function:</label>
+                        <input type="text" id="invokeFunction" class="form-control" placeholder="createToken">
+
+                        <label for="invokeArgs">Arguments (JSON array):</label>
+                        <input type="text" id="invokeArgs" class="form-control" placeholder='["arg1", "arg2", "arg3"]'>
+
+                        <button id="invokeChaincodeBtn" class="btn btn-primary">Invoke</button>
+                    </div>
+                    <div id="invokeResult" class="result-box"></div>
+                </div>
+            </div>
+
+            <!-- Backup Tab -->
+            <div id="backup" class="tab-content">
+                <h2>Backup Management</h2>
+                
+                <div class="section">
+                    <h3>Create Backup</h3>
+                    <button id="createBackupBtnTab" class="btn btn-primary">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+                            <polyline points="7 10 12 15 17 10"/>
+                            <line x1="12" y1="15" x2="12" y2="3"/>
+                        </svg>
+                        Create New Backup
+                    </button>
+                </div>
+
+                <div class="section">
+                    <h3>Available Backups</h3>
+                    <button id="listBackupsBtn" class="btn btn-secondary">Refresh List</button>
+                    <div id="backupsList" class="result-box"></div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Toast Notifications -->
+        <div id="toast" class="toast"></div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

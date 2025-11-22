@@ -1,0 +1,75 @@
+# Prometheus Configuration for PBST Fabric Network
+# Collects metrics from all Fabric components
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    monitor: 'pbst-fabric-network'
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: []
+
+rule_files: []
+
+scrape_configs:
+  # Prometheus self-monitoring
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # Orderer metrics
+  - job_name: 'orderers'
+    static_configs:
+      - targets:
+          - 'orderer0.orderer.pbst.com:9443'
+          - 'orderer1.orderer.pbst.com:9444'
+          - 'orderer2.orderer.pbst.com:9445'
+    metrics_path: /metrics
+    scheme: http
+
+  # Treasury peer metrics
+  - job_name: 'treasury-peers'
+    static_configs:
+      - targets:
+          - 'peer0.treasury.pbst.com:9446'
+          - 'peer1.treasury.pbst.com:9447'
+          - 'peer2.treasury.pbst.com:9448'
+    metrics_path: /metrics
+    scheme: http
+
+  # Branch peer metrics
+  - job_name: 'branch-peers'
+    static_configs:
+      - targets:
+          - 'peer0.branch.pbst.com:9449'
+          - 'peer1.branch.pbst.com:9450'
+          - 'peer2.branch.pbst.com:9451'
+    metrics_path: /metrics
+    scheme: http
+
+  # Compliance peer metrics
+  - job_name: 'compliance-peers'
+    static_configs:
+      - targets:
+          - 'peer0.compliance.pbst.com:9452'
+          - 'peer1.compliance.pbst.com:9453'
+    metrics_path: /metrics
+    scheme: http
+
+  # CouchDB metrics
+  - job_name: 'couchdb'
+    static_configs:
+      - targets:
+          - 'couchdb0-treasury:5984'
+          - 'couchdb1-treasury:5984'
+          - 'couchdb2-treasury:5984'
+          - 'couchdb0-branch:5984'
+          - 'couchdb1-branch:5984'
+          - 'couchdb2-branch:5984'
+          - 'couchdb0-compliance:5984'
+          - 'couchdb1-compliance:5984'
+    metrics_path: /_node/_local/_stats
+    scheme: http

@@ -1,0 +1,290 @@
+{
+  "name": "pbst-fabric-network-treasury",
+  "version": "1.0.0",
+  "client": {
+    "organization": "TreasuryMSP",
+    "connection": {
+      "timeout": {
+        "peer": {
+          "endorser": "300"
+        },
+        "orderer": "300"
+      }
+    }
+  },
+  "channels": {
+    "settlement-channel": {
+      "orderers": [
+        "orderer0.orderer.pbst.com",
+        "orderer1.orderer.pbst.com",
+        "orderer2.orderer.pbst.com"
+      ],
+      "peers": {
+        "peer0.treasury.pbst.com": {
+          "endorsingPeer": true,
+          "chaincodeQuery": true,
+          "ledgerQuery": true,
+          "eventSource": true
+        },
+        "peer1.treasury.pbst.com": {
+          "endorsingPeer": true,
+          "chaincodeQuery": true,
+          "ledgerQuery": true,
+          "eventSource": false
+        },
+        "peer0.branch.pbst.com": {
+          "endorsingPeer": true,
+          "chaincodeQuery": true,
+          "ledgerQuery": true,
+          "eventSource": false
+        },
+        "peer0.compliance.pbst.com": {
+          "endorsingPeer": true,
+          "chaincodeQuery": true,
+          "ledgerQuery": true,
+          "eventSource": false
+        }
+      }
+    },
+    "reconciliation-channel": {
+      "orderers": [
+        "orderer0.orderer.pbst.com",
+        "orderer1.orderer.pbst.com",
+        "orderer2.orderer.pbst.com"
+      ],
+      "peers": {
+        "peer0.treasury.pbst.com": {
+          "endorsingPeer": true,
+          "chaincodeQuery": true,
+          "ledgerQuery": true,
+          "eventSource": true
+        },
+        "peer0.branch.pbst.com": {
+          "endorsingPeer": true,
+          "chaincodeQuery": true,
+          "ledgerQuery": true,
+          "eventSource": false
+        }
+      }
+    },
+    "audit-channel": {
+      "orderers": [
+        "orderer0.orderer.pbst.com",
+        "orderer1.orderer.pbst.com",
+        "orderer2.orderer.pbst.com"
+      ],
+      "peers": {
+        "peer0.treasury.pbst.com": {
+          "endorsingPeer": true,
+          "chaincodeQuery": true,
+          "ledgerQuery": true,
+          "eventSource": true
+        },
+        "peer0.compliance.pbst.com": {
+          "endorsingPeer": true,
+          "chaincodeQuery": true,
+          "ledgerQuery": true,
+          "eventSource": false
+        }
+      }
+    }
+  },
+  "organizations": {
+    "TreasuryMSP": {
+      "mspid": "TreasuryMSP",
+      "peers": [
+        "peer0.treasury.pbst.com",
+        "peer1.treasury.pbst.com",
+        "peer2.treasury.pbst.com"
+      ],
+      "certificateAuthorities": [
+        "ca.treasury.pbst.com"
+      ]
+    },
+    "BranchMSP": {
+      "mspid": "BranchMSP",
+      "peers": [
+        "peer0.branch.pbst.com",
+        "peer1.branch.pbst.com",
+        "peer2.branch.pbst.com"
+      ],
+      "certificateAuthorities": [
+        "ca.branch.pbst.com"
+      ]
+    },
+    "ComplianceMSP": {
+      "mspid": "ComplianceMSP",
+      "peers": [
+        "peer0.compliance.pbst.com",
+        "peer1.compliance.pbst.com"
+      ],
+      "certificateAuthorities": [
+        "ca.compliance.pbst.com"
+      ]
+    }
+  },
+  "orderers": {
+    "orderer0.orderer.pbst.com": {
+      "url": "grpcs://localhost:7050",
+      "grpcOptions": {
+        "ssl-target-name-override": "orderer0.orderer.pbst.com",
+        "hostnameOverride": "orderer0.orderer.pbst.com"
+      },
+      "tlsCACerts": {
+        "path": "./crypto-config/ordererOrganizations/orderer.pbst.com/orderers/orderer0.orderer.pbst.com/msp/tlscacerts/tlsca.orderer.pbst.com-cert.pem"
+      }
+    },
+    "orderer1.orderer.pbst.com": {
+      "url": "grpcs://localhost:8050",
+      "grpcOptions": {
+        "ssl-target-name-override": "orderer1.orderer.pbst.com",
+        "hostnameOverride": "orderer1.orderer.pbst.com"
+      },
+      "tlsCACerts": {
+        "path": "./crypto-config/ordererOrganizations/orderer.pbst.com/orderers/orderer1.orderer.pbst.com/msp/tlscacerts/tlsca.orderer.pbst.com-cert.pem"
+      }
+    },
+    "orderer2.orderer.pbst.com": {
+      "url": "grpcs://localhost:9050",
+      "grpcOptions": {
+        "ssl-target-name-override": "orderer2.orderer.pbst.com",
+        "hostnameOverride": "orderer2.orderer.pbst.com"
+      },
+      "tlsCACerts": {
+        "path": "./crypto-config/ordererOrganizations/orderer.pbst.com/orderers/orderer2.orderer.pbst.com/msp/tlscacerts/tlsca.orderer.pbst.com-cert.pem"
+      }
+    }
+  },
+  "peers": {
+    "peer0.treasury.pbst.com": {
+      "url": "grpcs://localhost:7051",
+      "grpcOptions": {
+        "ssl-target-name-override": "peer0.treasury.pbst.com",
+        "hostnameOverride": "peer0.treasury.pbst.com"
+      },
+      "tlsCACerts": {
+        "path": "./crypto-config/peerOrganizations/treasury.pbst.com/peers/peer0.treasury.pbst.com/tls/ca.crt"
+      }
+    },
+    "peer1.treasury.pbst.com": {
+      "url": "grpcs://localhost:7151",
+      "grpcOptions": {
+        "ssl-target-name-override": "peer1.treasury.pbst.com",
+        "hostnameOverride": "peer1.treasury.pbst.com"
+      },
+      "tlsCACerts": {
+        "path": "./crypto-config/peerOrganizations/treasury.pbst.com/peers/peer1.treasury.pbst.com/tls/ca.crt"
+      }
+    },
+    "peer2.treasury.pbst.com": {
+      "url": "grpcs://localhost:7251",
+      "grpcOptions": {
+        "ssl-target-name-override": "peer2.treasury.pbst.com",
+        "hostnameOverride": "peer2.treasury.pbst.com"
+      },
+      "tlsCACerts": {
+        "path": "./crypto-config/peerOrganizations/treasury.pbst.com/peers/peer2.treasury.pbst.com/tls/ca.crt"
+      }
+    },
+    "peer0.branch.pbst.com": {
+      "url": "grpcs://localhost:9051",
+      "grpcOptions": {
+        "ssl-target-name-override": "peer0.branch.pbst.com",
+        "hostnameOverride": "peer0.branch.pbst.com"
+      },
+      "tlsCACerts": {
+        "path": "./crypto-config/peerOrganizations/branch.pbst.com/peers/peer0.branch.pbst.com/tls/ca.crt"
+      }
+    },
+    "peer1.branch.pbst.com": {
+      "url": "grpcs://localhost:9151",
+      "grpcOptions": {
+        "ssl-target-name-override": "peer1.branch.pbst.com",
+        "hostnameOverride": "peer1.branch.pbst.com"
+      },
+      "tlsCACerts": {
+        "path": "./crypto-config/peerOrganizations/branch.pbst.com/peers/peer1.branch.pbst.com/tls/ca.crt"
+      }
+    },
+    "peer2.branch.pbst.com": {
+      "url": "grpcs://localhost:9251",
+      "grpcOptions": {
+        "ssl-target-name-override": "peer2.branch.pbst.com",
+        "hostnameOverride": "peer2.branch.pbst.com"
+      },
+      "tlsCACerts": {
+        "path": "./crypto-config/peerOrganizations/branch.pbst.com/peers/peer2.branch.pbst.com/tls/ca.crt"
+      }
+    },
+    "peer0.compliance.pbst.com": {
+      "url": "grpcs://localhost:13051",
+      "grpcOptions": {
+        "ssl-target-name-override": "peer0.compliance.pbst.com",
+        "hostnameOverride": "peer0.compliance.pbst.com"
+      },
+      "tlsCACerts": {
+        "path": "./crypto-config/peerOrganizations/compliance.pbst.com/peers/peer0.compliance.pbst.com/tls/ca.crt"
+      }
+    },
+    "peer1.compliance.pbst.com": {
+      "url": "grpcs://localhost:13151",
+      "grpcOptions": {
+        "ssl-target-name-override": "peer1.compliance.pbst.com",
+        "hostnameOverride": "peer1.compliance.pbst.com"
+      },
+      "tlsCACerts": {
+        "path": "./crypto-config/peerOrganizations/compliance.pbst.com/peers/peer1.compliance.pbst.com/tls/ca.crt"
+      }
+    }
+  },
+  "certificateAuthorities": {
+    "ca.treasury.pbst.com": {
+      "url": "https://localhost:7054",
+      "caName": "ca-treasury",
+      "tlsCACerts": {
+        "path": "./crypto-config/peerOrganizations/treasury.pbst.com/ca/ca.treasury.pbst.com-cert.pem"
+      },
+      "httpOptions": {
+        "verify": false
+      },
+      "registrar": [
+        {
+          "enrollId": "admin",
+          "enrollSecret": "adminpw"
+        }
+      ]
+    },
+    "ca.branch.pbst.com": {
+      "url": "https://localhost:8054",
+      "caName": "ca-branch",
+      "tlsCACerts": {
+        "path": "./crypto-config/peerOrganizations/branch.pbst.com/ca/ca.branch.pbst.com-cert.pem"
+      },
+      "httpOptions": {
+        "verify": false
+      },
+      "registrar": [
+        {
+          "enrollId": "admin",
+          "enrollSecret": "adminpw"
+        }
+      ]
+    },
+    "ca.compliance.pbst.com": {
+      "url": "https://localhost:9054",
+      "caName": "ca-compliance",
+      "tlsCACerts": {
+        "path": "./crypto-config/peerOrganizations/compliance.pbst.com/ca/ca.compliance.pbst.com-cert.pem"
+      },
+      "httpOptions": {
+        "verify": false
+      },
+      "registrar": [
+        {
+          "enrollId": "admin",
+          "enrollSecret": "adminpw"
+        }
+      ]
+    }
+  }
+}

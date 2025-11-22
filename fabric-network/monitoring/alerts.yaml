@@ -1,0 +1,138 @@
+# Prometheus Alerting Rules for PBST Fabric Network
+
+groups:
+  - name: fabric_network
+    rules:
+      # Orderer alerts
+      - alert: OrdererDown
+        expr: up{job="orderers"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Orderer {{ $labels.instance }} is down"
+          description: "Orderer {{ $labels.instance }} has been down for more than 1 minute."
+
+      - alert: OrdererHighLatency
+        expr: rate(blockcutter_block_fill_duration_seconds_sum[5m]) / rate(blockcutter_block_fill_duration_seconds_count[5m]) > 2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High block creation latency on {{ $labels.instance }}"
+          description: "Block creation latency is above 2 seconds on {{ $labels.instance }}"
+
+      # Peer alerts
+      - alert: PeerDown
+        expr: up{job=~".*-peers"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Peer {{ $labels.instance }} is down"
+          description: "Peer {{ $labels.instance }} has been down for more than 1 minute."
+
+      - alert: PeerLedgerHeightDivergence
+        expr: max(ledger_blockchain_height) - min(ledger_blockchain_height) > 5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Ledger height divergence detected"
+          description: "Peers have divergent ledger heights (difference > 5 blocks)"
+
+      - alert: HighGossipLatency
+        expr: rate(gossip_comm_send_duration_seconds_sum[5m]) / rate(gossip_comm_send_duration_seconds_count[5m]) > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High gossip latency on {{ $labels.instance }}"
+          description: "Gossip communication latency is above 1 second"
+
+      # Chaincode alerts
+      - alert: ChaincodeInvocationFailed
+        expr: rate(chaincode_execute_timeouts_total[5m]) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Chaincode execution timeouts on {{ $labels.instance }}"
+          description: "Chaincode execution is timing out"
+
+      # CouchDB alerts
+      - alert: CouchDBDown
+        expr: up{job="couchdb"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "CouchDB {{ $labels.instance }} is down"
+          description: "CouchDB instance {{ $labels.instance }} is not responding"
+
+      - alert: CouchDBHighMemory
+        expr: couchdb_database_sizes_active_size_bytes > 10000000000
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High CouchDB database size on {{ $labels.instance }}"
+          description: "CouchDB database size exceeds 10GB"
+
+  - name: system_resources
+    rules:
+      - alert: HighCPUUsage
+        expr: 100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 80
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High CPU usage on {{ $labels.instance }}"
+          description: "CPU usage is above 80%"
+
+      - alert: HighMemoryUsage
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High memory usage on {{ $labels.instance }}"
+          description: "Memory usage is above 85%"
+
+      - alert: LowDiskSpace
+        expr: (node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"}) * 100 < 15
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Low disk space on {{ $labels.instance }}"
+          description: "Disk space is below 15%"
+
+  - name: transaction_monitoring
+    rules:
+      - alert: TransactionThroughputDrop
+        expr: rate(endorser_successful_proposals[5m]) < rate(endorser_successful_proposals[1h] offset 5m) * 0.5
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Transaction throughput dropped on {{ $labels.instance }}"
+          description: "Current throughput is less than 50% of the average"
+
+      - alert: HighTransactionLatency
+        expr: histogram_quantile(0.99, rate(endorser_proposal_duration_bucket[5m])) > 5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High transaction latency on {{ $labels.instance }}"
+          description: "99th percentile transaction latency is above 5 seconds"
+
+      - alert: EndorsementFailures
+        expr: rate(endorser_proposals_received[5m]) - rate(endorser_successful_proposals[5m]) > 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High endorsement failure rate on {{ $labels.instance }}"
+          description: "More than 10 endorsement failures per second"

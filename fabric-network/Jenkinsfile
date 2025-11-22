@@ -1,0 +1,405 @@
+pipeline {
+    agent {
+        label 'docker'
+    }
+
+    environment {
+        FABRIC_VERSION = '2.5.0'
+        DOCKER_REGISTRY = credentials('docker-registry')
+        FABRIC_NETWORK_PATH = "${WORKSPACE}/fabric-network"
+        SLACK_CHANNEL = '#fabric-deployments'
+    }
+
+    parameters {
+        choice(
+            name: 'DEPLOYMENT_ENV',
+            choices: ['dev', 'staging', 'production'],
+            description: 'Target deployment environment'
+        )
+        booleanParam(
+            name: 'RUN_PERFORMANCE_TESTS',
+            defaultValue: false,
+            description: 'Run performance benchmarks'
+        )
+        booleanParam(
+            name: 'SKIP_TESTS',
+            defaultValue: false,
+            description: 'Skip integration tests (not recommended)'
+        )
+    }
+
+    stages {
+        stage('Initialize') {
+            steps {
+                script {
+                    echo "🚀 Starting Fabric Network CI/CD Pipeline"
+                    echo "Environment: ${params.DEPLOYMENT_ENV}"
+                    echo "Branch: ${env.GIT_BRANCH}"
+                    echo "Commit: ${env.GIT_COMMIT}"
+                }
+                
+                // Clean workspace
+                cleanWs()
+                
+                // Checkout code
+                checkout scm
+                
+                // Install dependencies
+                sh '''
+                    curl -sSL https://raw.githubusercontent.com/hyperledger/fabric/main/scripts/install-fabric.sh | bash -s -- binary
+                    export PATH=$PWD/fabric-samples/bin:$PATH
+                '''
+            }
+        }
+
+        stage('Code Quality & Security') {
+            parallel {
+                stage('Lint Shell Scripts') {
+                    steps {
+                        sh '''
+                            echo "Linting shell scripts..."
+                            find fabric-network/scripts -name "*.sh" -type f -exec shellcheck {} +
+                            shellcheck fabric-network/network.sh
+                        '''
+                    }
+                }
+
+                stage('Lint YAML Files') {
+                    steps {
+                        sh '''
+                            echo "Validating YAML configuration..."
+                            yamllint fabric-network/configtx.yaml
+                            yamllint fabric-network/crypto-config.yaml
+                            yamllint fabric-network/docker-compose-fabric.yaml
+                        '''
+                    }
+                }
+
+                stage('Lint JavaScript') {
+                    steps {
+                        dir('fabric-network') {
+                            sh '''
+                                npm install --save-dev eslint
+                                npx eslint fabric-gateway-real.js
+                            '''
+                        }
+                    }
+                }
+
+                stage('Security Scan') {
+                    steps {
+                        sh '''
+                            echo "Running security vulnerability scan..."
+                            trivy fs --severity HIGH,CRITICAL fabric-network/
+                        '''
+                    }
+                }
+
+                stage('Dependency Audit') {
+                    steps {
+                        dir('fabric-network') {
+                            sh 'npm audit --audit-level=moderate || true'
+                        }
+                    }
+                }
+            }
+        }
+
+        stage('Build Chaincode') {
+            steps {
+                script {
+                    def chaincodes = ['token', 'settlement', 'reconciliation', 'audit']
+                    
+                    chaincodes.each { chaincode ->
+                        stage("Build ${chaincode}") {
+                            dir("fabric-network/chaincode/${chaincode}") {
+                                sh '''
+                                    echo "Building chaincode: ''' + chaincode + '''"
+                                    npm install
+                                    npm test
+                                '''
+                            }
+                            
+                            sh """
+                                cd fabric-network
+                                peer lifecycle chaincode package ${chaincode}.tar.gz \\
+                                    --path ./chaincode/${chaincode} \\
+                                    --lang node \\
+                                    --label ${chaincode}_1.0
+                            """
+                            
+                            archiveArtifacts artifacts: "fabric-network/${chaincode}.tar.gz"
+                        }
+                    }
+                }
+            }
+        }
+
+        stage('Deploy Test Network') {
+            steps {
+                dir('fabric-network') {
+                    sh '''
+                        echo "Bootstrapping Fabric test network..."
+                        chmod +x network.sh
+                        ./network.sh up
+                    '''
+                }
+            }
+        }
+
+        stage('Setup Channels') {
+            steps {
+                dir('fabric-network/scripts') {
+                    sh '''
+                        echo "Creating and configuring channels..."
+                        chmod +x channel-setup.sh
+                        ./channel-setup.sh
+                    '''
+                }
+            }
+        }
+
+        stage('Deploy Chaincode') {
+            steps {
+                dir('fabric-network/scripts') {
+                    sh '''
+                        echo "Deploying chaincodes to network..."
+                        chmod +x chaincode-deploy.sh
+                        ./chaincode-deploy.sh
+                    '''
+                }
+            }
+        }
+
+        stage('Integration Tests') {
+            when {
+                expression { !params.SKIP_TESTS }
+            }
+            steps {
+                dir('fabric-network/tests') {
+                    sh '''
+                        echo "Running integration tests..."
+                        chmod +x chaincode-tests.sh
+                        ./chaincode-tests.sh
+                    '''
+                }
+            }
+            post {
+                always {
+                    junit 'fabric-network/tests/results/*.xml'
+                }
+            }
+        }
+
+        stage('Performance Tests') {
+            when {
+                expression { params.RUN_PERFORMANCE_TESTS }
+            }
+            steps {
+                sh '''
+                    echo "Running performance benchmarks..."
+                    npm install -g @hyperledger/caliper-cli@0.5.0
+                    caliper bind --caliper-bind-sut fabric:2.5
+                    
+                    cd fabric-network
+                    caliper launch manager \\
+                        --caliper-workspace ./ \\
+                        --caliper-benchconfig benchmarks/config.yaml \\
+                        --caliper-networkconfig connection-profiles/connection-treasury.json
+                '''
+                
+                publishHTML([
+                    reportName: 'Performance Report',
+                    reportDir: 'fabric-network',
+                    reportFiles: 'report.html'
+                ])
+            }
+        }
+
+        stage('Health Check') {
+            steps {
+                dir('fabric-network/scripts') {
+                    sh '''
+                        echo "Performing network health check..."
+                        chmod +x network-manage.sh
+                        ./network-manage.sh health
+                    '''
+                }
+            }
+        }
+
+        stage('Backup Current State') {
+            when {
+                expression { params.DEPLOYMENT_ENV == 'production' }
+            }
+            steps {
+                dir('fabric-network/scripts') {
+                    sh '''
+                        echo "Creating backup before deployment..."
+                        chmod +x backup-restore.sh
+                        ./backup-restore.sh backup
+                    '''
+                }
+            }
+        }
+
+        stage('Deploy to Environment') {
+            when {
+                anyOf {
+                    expression { params.DEPLOYMENT_ENV == 'staging' }
+                    expression { params.DEPLOYMENT_ENV == 'production' }
+                }
+            }
+            steps {
+                script {
+                    def targetHost = params.DEPLOYMENT_ENV == 'production' ? 
+                        env.PRODUCTION_HOST : env.STAGING_HOST
+                    def targetUser = params.DEPLOYMENT_ENV == 'production' ? 
+                        env.PRODUCTION_USER : env.STAGING_USER
+                    
+                    echo "Deploying to ${params.DEPLOYMENT_ENV} environment..."
+                    
+                    sshagent(credentials: ["${params.DEPLOYMENT_ENV}-ssh-key"]) {
+                        sh """
+                            ssh ${targetUser}@${targetHost} << 'EOF'
+                                cd /opt/fabric-network
+                                git pull origin ${env.GIT_BRANCH}
+                                ./network.sh stop
+                                ./scripts/backup-restore.sh backup
+EOF
+                        """
+                        
+                        // Upload chaincode packages
+                        sh """
+                            scp fabric-network/*.tar.gz \\
+                                ${targetUser}@${targetHost}:/opt/fabric-network/packages/
+                        """
+                        
+                        // Upgrade chaincodes
+                        sh """
+                            ssh ${targetUser}@${targetHost} << 'EOF'
+                                cd /opt/fabric-network
+                                ./scripts/chaincode-deploy.sh upgrade
+                                ./scripts/network-manage.sh restart
+                                ./scripts/network-manage.sh health
+EOF
+                        """
+                    }
+                }
+            }
+        }
+
+        stage('Smoke Tests') {
+            when {
+                expression { params.DEPLOYMENT_ENV in ['staging', 'production'] }
+            }
+            steps {
+                script {
+                    def targetHost = params.DEPLOYMENT_ENV == 'production' ? 
+                        env.PRODUCTION_HOST : env.STAGING_HOST
+                    def targetUser = params.DEPLOYMENT_ENV == 'production' ? 
+                        env.PRODUCTION_USER : env.STAGING_USER
+                    
+                    sshagent(credentials: ["${params.DEPLOYMENT_ENV}-ssh-key"]) {
+                        sh """
+                            ssh ${targetUser}@${targetHost} << 'EOF'
+                                cd /opt/fabric-network/tests
+                                ./chaincode-tests.sh smoke
+EOF
+                        """
+                    }
+                }
+            }
+        }
+
+        stage('Cleanup Test Network') {
+            steps {
+                dir('fabric-network') {
+                    sh '''
+                        echo "Tearing down test network..."
+                        ./network.sh down
+                    '''
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            script {
+                def message = """
+                    ✅ *Fabric Network Deployment Successful*
+                    
+                    *Environment:* ${params.DEPLOYMENT_ENV}
+                    *Branch:* ${env.GIT_BRANCH}
+                    *Commit:* ${env.GIT_COMMIT}
+                    *Build:* ${env.BUILD_NUMBER}
+                    *Duration:* ${currentBuild.durationString}
+                """
+                
+                slackSend(
+                    channel: env.SLACK_CHANNEL,
+                    color: 'good',
+                    message: message
+                )
+            }
+            
+            echo "✅ Pipeline completed successfully!"
+        }
+
+        failure {
+            script {
+                def message = """
+                    ❌ *Fabric Network Deployment Failed*
+                    
+                    *Environment:* ${params.DEPLOYMENT_ENV}
+                    *Branch:* ${env.GIT_BRANCH}
+                    *Commit:* ${env.GIT_COMMIT}
+                    *Build:* ${env.BUILD_NUMBER}
+                    *Failed Stage:* ${env.STAGE_NAME}
+                """
+                
+                slackSend(
+                    channel: env.SLACK_CHANNEL,
+                    color: 'danger',
+                    message: message
+                )
+                
+                // Rollback on production failure
+                if (params.DEPLOYMENT_ENV == 'production') {
+                    echo "Rolling back production deployment..."
+                    sshagent(credentials: ['production-ssh-key']) {
+                        sh """
+                            ssh ${env.PRODUCTION_USER}@${env.PRODUCTION_HOST} << 'EOF'
+                                cd /opt/fabric-network
+                                ./network.sh stop
+                                ./scripts/backup-restore.sh restore latest
+                                ./scripts/network-manage.sh restart
+EOF
+                        """
+                    }
+                }
+            }
+            
+            // Collect logs on failure
+            dir('fabric-network') {
+                sh 'docker-compose -f docker-compose-fabric.yaml logs > fabric-logs.txt || true'
+                archiveArtifacts artifacts: 'fabric-logs.txt', allowEmptyArchive: true
+            }
+            
+            echo "❌ Pipeline failed! Check logs for details."
+        }
+
+        always {
+            // Clean up Docker resources
+            sh '''
+                docker system prune -f || true
+            '''
+            
+            // Archive important artifacts
+            archiveArtifacts artifacts: 'fabric-network/*.tar.gz', allowEmptyArchive: true
+            
+            cleanWs()
+        }
+    }
+}

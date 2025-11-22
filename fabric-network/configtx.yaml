@@ -1,0 +1,305 @@
+# Hyperledger Fabric Configuration
+# PBST Private Banking Settlement Token System
+# Defines channels, policies, and consortium configuration
+
+---
+################################################################################
+#
+#   Section: Organizations
+#
+################################################################################
+Organizations:
+  - &OrdererOrg
+      Name: OrdererOrg
+      ID: OrdererMSP
+      MSPDir: crypto-config/ordererOrganizations/orderer.pbst.com/msp
+      Policies:
+        Readers:
+          Type: Signature
+          Rule: "OR('OrdererMSP.member')"
+        Writers:
+          Type: Signature
+          Rule: "OR('OrdererMSP.member')"
+        Admins:
+          Type: Signature
+          Rule: "OR('OrdererMSP.admin')"
+      OrdererEndpoints:
+        - orderer0.orderer.pbst.com:7050
+        - orderer1.orderer.pbst.com:8050
+        - orderer2.orderer.pbst.com:9050
+
+  - &Treasury
+      Name: TreasuryMSP
+      ID: TreasuryMSP
+      MSPDir: crypto-config/peerOrganizations/treasury.pbst.com/msp
+      Policies:
+        Readers:
+          Type: Signature
+          Rule: "OR('TreasuryMSP.admin', 'TreasuryMSP.peer', 'TreasuryMSP.client')"
+        Writers:
+          Type: Signature
+          Rule: "OR('TreasuryMSP.admin', 'TreasuryMSP.client')"
+        Admins:
+          Type: Signature
+          Rule: "OR('TreasuryMSP.admin')"
+        Endorsement:
+          Type: Signature
+          Rule: "OR('TreasuryMSP.peer')"
+      AnchorPeers:
+        - Host: peer0.treasury.pbst.com
+          Port: 7051
+
+  - &Branch
+      Name: BranchMSP
+      ID: BranchMSP
+      MSPDir: crypto-config/peerOrganizations/branch.pbst.com/msp
+      Policies:
+        Readers:
+          Type: Signature
+          Rule: "OR('BranchMSP.admin', 'BranchMSP.peer', 'BranchMSP.client')"
+        Writers:
+          Type: Signature
+          Rule: "OR('BranchMSP.admin', 'BranchMSP.client')"
+        Admins:
+          Type: Signature
+          Rule: "OR('BranchMSP.admin')"
+        Endorsement:
+          Type: Signature
+          Rule: "OR('BranchMSP.peer')"
+      AnchorPeers:
+        - Host: peer0.branch.pbst.com
+          Port: 9051
+
+  - &Compliance
+      Name: ComplianceMSP
+      ID: ComplianceMSP
+      MSPDir: crypto-config/peerOrganizations/compliance.pbst.com/msp
+      Policies:
+        Readers:
+          Type: Signature
+          Rule: "OR('ComplianceMSP.admin', 'ComplianceMSP.peer', 'ComplianceMSP.client')"
+        Writers:
+          Type: Signature
+          Rule: "OR('ComplianceMSP.admin', 'ComplianceMSP.client')"
+        Admins:
+          Type: Signature
+          Rule: "OR('ComplianceMSP.admin')"
+        Endorsement:
+          Type: Signature
+          Rule: "OR('ComplianceMSP.peer')"
+      AnchorPeers:
+        - Host: peer0.compliance.pbst.com
+          Port: 11051
+
+################################################################################
+#
+#   SECTION: Capabilities
+#
+################################################################################
+Capabilities:
+  Channel: &ChannelCapabilities
+    V2_0: true
+  Orderer: &OrdererCapabilities
+    V2_0: true
+  Application: &ApplicationCapabilities
+    V2_5: true
+
+################################################################################
+#
+#   SECTION: Application
+#
+################################################################################
+Application: &ApplicationDefaults
+  Organizations:
+  Policies:
+    Readers:
+      Type: ImplicitMeta
+      Rule: "ANY Readers"
+    Writers:
+      Type: ImplicitMeta
+      Rule: "ANY Writers"
+    Admins:
+      Type: ImplicitMeta
+      Rule: "MAJORITY Admins"
+    LifecycleEndorsement:
+      Type: ImplicitMeta
+      Rule: "MAJORITY Endorsement"
+    Endorsement:
+      Type: ImplicitMeta
+      Rule: "MAJORITY Endorsement"
+  Capabilities:
+    <<: *ApplicationCapabilities
+
+################################################################################
+#
+#   SECTION: Orderer
+#
+################################################################################
+Orderer: &OrdererDefaults
+  OrdererType: etcdraft
+  Addresses:
+    - orderer0.orderer.pbst.com:7050
+    - orderer1.orderer.pbst.com:8050
+    - orderer2.orderer.pbst.com:9050
+
+  EtcdRaft:
+    Consenters:
+      - Host: orderer0.orderer.pbst.com
+        Port: 7050
+        ClientTLSCert: crypto-config/ordererOrganizations/orderer.pbst.com/orderers/orderer0.orderer.pbst.com/tls/server.crt
+        ServerTLSCert: crypto-config/ordererOrganizations/orderer.pbst.com/orderers/orderer0.orderer.pbst.com/tls/server.crt
+      - Host: orderer1.orderer.pbst.com
+        Port: 8050
+        ClientTLSCert: crypto-config/ordererOrganizations/orderer.pbst.com/orderers/orderer1.orderer.pbst.com/tls/server.crt
+        ServerTLSCert: crypto-config/ordererOrganizations/orderer.pbst.com/orderers/orderer1.orderer.pbst.com/tls/server.crt
+      - Host: orderer2.orderer.pbst.com
+        Port: 9050
+        ClientTLSCert: crypto-config/ordererOrganizations/orderer.pbst.com/orderers/orderer2.orderer.pbst.com/tls/server.crt
+        ServerTLSCert: crypto-config/ordererOrganizations/orderer.pbst.com/orderers/orderer2.orderer.pbst.com/tls/server.crt
+
+  BatchTimeout: 2s
+  BatchSize:
+    MaxMessageCount: 500
+    AbsoluteMaxBytes: 10 MB
+    PreferredMaxBytes: 2 MB
+
+  Organizations:
+  Policies:
+    Readers:
+      Type: ImplicitMeta
+      Rule: "ANY Readers"
+    Writers:
+      Type: ImplicitMeta
+      Rule: "ANY Writers"
+    Admins:
+      Type: ImplicitMeta
+      Rule: "MAJORITY Admins"
+    BlockValidation:
+      Type: ImplicitMeta
+      Rule: "ANY Writers"
+
+################################################################################
+#
+#   CHANNEL
+#
+################################################################################
+Channel: &ChannelDefaults
+  Policies:
+    Readers:
+      Type: ImplicitMeta
+      Rule: "ANY Readers"
+    Writers:
+      Type: ImplicitMeta
+      Rule: "ANY Writers"
+    Admins:
+      Type: ImplicitMeta
+      Rule: "MAJORITY Admins"
+  Capabilities:
+    <<: *ChannelCapabilities
+
+################################################################################
+#
+#   Profile
+#
+################################################################################
+Profiles:
+  # Genesis block configuration for ordering service
+  ThreeOrgsOrdererGenesis:
+    <<: *ChannelDefaults
+    Orderer:
+      <<: *OrdererDefaults
+      Organizations:
+        - *OrdererOrg
+      Capabilities:
+        <<: *OrdererCapabilities
+    Consortiums:
+      PBSTConsortium:
+        Organizations:
+          - *Treasury
+          - *Branch
+          - *Compliance
+
+  # Settlement Channel - All organizations participate
+  SettlementChannel:
+    Consortium: PBSTConsortium
+    <<: *ChannelDefaults
+    Application:
+      <<: *ApplicationDefaults
+      Organizations:
+        - *Treasury
+        - *Branch
+        - *Compliance
+      Capabilities:
+        <<: *ApplicationCapabilities
+      Policies:
+        Readers:
+          Type: ImplicitMeta
+          Rule: "ANY Readers"
+        Writers:
+          Type: ImplicitMeta
+          Rule: "ANY Writers"
+        Admins:
+          Type: ImplicitMeta
+          Rule: "MAJORITY Admins"
+        LifecycleEndorsement:
+          Type: Signature
+          Rule: "OR('TreasuryMSP.peer', 'BranchMSP.peer')"
+        Endorsement:
+          Type: Signature
+          Rule: "AND('TreasuryMSP.peer', 'BranchMSP.peer')"
+
+  # Reconciliation Channel - Treasury and Branches only
+  ReconciliationChannel:
+    Consortium: PBSTConsortium
+    <<: *ChannelDefaults
+    Application:
+      <<: *ApplicationDefaults
+      Organizations:
+        - *Treasury
+        - *Branch
+      Capabilities:
+        <<: *ApplicationCapabilities
+      Policies:
+        Readers:
+          Type: ImplicitMeta
+          Rule: "ANY Readers"
+        Writers:
+          Type: ImplicitMeta
+          Rule: "ANY Writers"
+        Admins:
+          Type: ImplicitMeta
+          Rule: "MAJORITY Admins"
+        LifecycleEndorsement:
+          Type: Signature
+          Rule: "OR('TreasuryMSP.peer', 'BranchMSP.peer')"
+        Endorsement:
+          Type: Signature
+          Rule: "OR('TreasuryMSP.peer', 'BranchMSP.peer')"
+
+  # Audit Channel - Treasury and Compliance only
+  AuditChannel:
+    Consortium: PBSTConsortium
+    <<: *ChannelDefaults
+    Application:
+      <<: *ApplicationDefaults
+      Organizations:
+        - *Treasury
+        - *Compliance
+      Capabilities:
+        <<: *ApplicationCapabilities
+      Policies:
+        Readers:
+          Type: ImplicitMeta
+          Rule: "ANY Readers"
+        Writers:
+          Type: Signature
+          Rule: "OR('TreasuryMSP.client', 'TreasuryMSP.peer')"
+        Admins:
+          Type: ImplicitMeta
+          Rule: "MAJORITY Admins"
+        LifecycleEndorsement:
+          Type: Signature
+          Rule: "AND('TreasuryMSP.peer', 'ComplianceMSP.peer')"
+        Endorsement:
+          Type: Signature
+          Rule: "AND('TreasuryMSP.peer', 'ComplianceMSP.peer')"
